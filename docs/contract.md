@@ -1,10 +1,52 @@
-# Contract v3
+# Contract v4
 
 ## Ownership and standard payloads
 
 Only env requests ordinary inference switches, manages execution authorization, motor indexing, CRC, gains and limits. Only mc publishes final ControlTarget after model adapters and a named-joint mux. No software PD or duplicate action scaling occurs in env. Canonical order is defined by joint_names() and mirrors the 29-motor G1 HG order at pinned Unitree SDK2. Subsets and model orders must use joint names, including the six missing CR7 wrists. Units: rad, rad/s, m/s, rad/s and ROS xyzw orientation. Unitree wxyz conversion occurs only in env. Gyroscope is body-local. Frame IDs describe coordinate frames only.
 
 RobotStateFrame embeds official sensor_msgs/JointState, Imu and Joy; geometry_msgs/TwistStamped; nav_msgs/Odometry; diagnostic_msgs/DiagnosticArray. ControlTarget embeds official trajectory_msgs/JointTrajectory. UUIDs and timestamps use official definitions. No standard messages are copied or renamed. Optional odometry/remote data retain original nested stamps and validity bits. The outer timestamp identifies the joint/IMU sample acquisition. No validity bit means unavailable, never an invented zero observation.
+
+## Direct torso IMU addition
+
+Schema `anakin.g1.canonical29.v4` appends `torso_imu` and reception metadata to
+RobotStateFrame. Its original `imu` remains the pelvis sensor; legacy policies
+still consume that field. `VALID_TORSO_IMU` is bit 32 and grants no fallback to the
+pelvis field. Missing, malformed or expired torso data must reject FoundationLoco
+admission and actuation while leaving legacy policies' optional-sensor admission
+unchanged. All SDK consumers must rebuild together because the ROS wire layout
+changed; matching a Git base revision alone does not identify dirty schema edits.
+
+`torso_imu` comes directly from the official Unitree HG `IMUState_` topic
+`rt/secondary_imu`. ENV converts quaternion wxyz to ROS xyzw once, with world
+orientation and body-local rad/s gyroscope. It rejects nonfinite quaternion,
+gyroscope or accelerometer components and non-unit quaternions. `frame_id` is
+`imu_in_torso`, attached to `torso_link` at `[-0.03959, -0.00224, 0.14792]` metres
+with identity local rotation in the retained simulation asset and training
+contract. This records the simulation mount; physical sensor calibration remains
+a separate hardware validation.
+
+ENV pairs the latest secondary reception to each accepted lowstate under one
+lock. The paired snapshot and nested torso stamp never change when a later
+secondary packet arrives or when a cached lowstate is assembled again.
+`torso_imu_receive_seq` counts receptions within the current ENV process and may
+repeat across consecutive lowstates. The nested stamp is ENV system-clock receive
+time, not a hardware sampling timestamp. `torso_imu_age_ns` is monotonic elapsed
+time from original torso reception to state assembly;
+`torso_joint_receive_skew_ns` is the absolute difference between the paired torso
+and lowstate monotonic receive times. This is bounded approximate pairing,
+without a claim of physical-step synchronization or a comparison of independent
+process clocks.
+
+The frame carries the configured inclusive budgets `torso_imu_max_age_ns` and
+`torso_joint_max_skew_ns` (defaults 20ms and 10ms). Consumers add their local
+monotonic elapsed time since frame receipt to the reported age; receiving or
+reusing the state cannot refresh the original sensor age. The shared
+`anakin_sdk/torso_imu.hpp` validates payload, provenance, age and skew with
+overflow-safe arithmetic. Invalid secondary packets have their own counter and
+never increment the generic lowstate corruption counter. A genuine SDK tick
+rollback clears the cached secondary reception before pairing the post-rollback
+lowstate, without changing ENV session, policy transaction epoch or reception
+sequence; a new secondary reception is required.
 
 ## Transaction
 

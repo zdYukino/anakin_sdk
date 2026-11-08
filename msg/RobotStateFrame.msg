@@ -1,10 +1,12 @@
 # Snapshot assembled by env. Each asynchronous nested Header preserves its sample time.
-uint32 SCHEMA_VERSION=3
+uint32 SCHEMA_VERSION=4
+string SCHEMA_ID=anakin.g1.canonical29.v4
 uint32 VALID_JOINTS=1
 uint32 VALID_IMU=2
 uint32 VALID_COMMAND=4
 uint32 VALID_RC=8
 uint32 VALID_ODOMETRY=16
+uint32 VALID_TORSO_IMU=32
 std_msgs/Header header
 uint32 schema_version
 string schema_id
@@ -55,3 +57,14 @@ uint8 MECHANICAL_POSITION=0
 uint8 PD_REFERENCE=1
 string execution_profile
 uint8 command_semantics
+
+# Direct rt/secondary_imu reception. The original imu above remains pelvis data.
+# Nested stamp is ENV reception time, never a hardware sampling timestamp.
+# Age is measured by ENV's monotonic clock at assembly. Skew compares the paired
+# torso and lowstate reception times. MC adds its local frame-hold time to age.
+sensor_msgs/Imu torso_imu
+uint64 torso_imu_receive_seq
+uint64 torso_imu_age_ns
+uint64 torso_joint_receive_skew_ns
+uint64 torso_imu_max_age_ns
+uint64 torso_joint_max_skew_ns

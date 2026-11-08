@@ -8,12 +8,23 @@
 #include <vector>
 #include <unique_identifier_msgs/msg/uuid.hpp>
 namespace anakin {
-inline constexpr uint32_t schema_version = 3;
-inline constexpr const char* schema_id = "anakin.g1.canonical29.v3";
+inline constexpr uint32_t schema_version = 4;
+inline constexpr const char* schema_id = "anakin.g1.canonical29.v4";
 inline constexpr const char* legacy_gain_profile="g1_asap_sim_v1";
 inline constexpr const char* merged_gain_profile="g1_asap_merged_sim_v1";
+inline constexpr const char* deployment_gain_profile="g1_deployment_v1";
+inline bool known_policy_model(const std::string& model) {
+ return model=="foundationloco" || model=="asap_loco" || model=="asap_cr7";
+}
+inline bool is_locomotion_model(const std::string& model) {
+ return model=="foundationloco" || model=="asap_loco";
+}
 inline bool known_gain_profile(const std::string& profile) {
- return profile==legacy_gain_profile || profile==merged_gain_profile;
+ return profile==legacy_gain_profile || profile==merged_gain_profile || profile==deployment_gain_profile;
+}
+inline bool compatible_gain_model(const std::string& profile,const std::string& model) {
+ return known_policy_model(model) && known_gain_profile(profile) &&
+  (model!="foundationloco" || profile==deployment_gain_profile);
 }
 inline constexpr uint8_t mechanical_position=0, pd_reference=1;
 inline constexpr const char* strict_execution_profile="g1_position_strict_sim_v1";
